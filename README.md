@@ -112,6 +112,10 @@ Files:
 - For very large tables (hundreds of thousands of rows) adding the totals row in the browser can take a few seconds.
 - Possible additions: a "Filters" sheet showing the current selections, showing tab labels in the menu.
 
+## Development notes
+
+Qlik findings, design decisions and items not yet verified in Qlik are collected in [docs/NOTES.md](docs/NOTES.md).
+
 ## License
 
 [MIT](LICENSE) © 2026 Caner Gökal
