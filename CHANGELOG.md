@@ -3,6 +3,10 @@
 Each version has a section below. The Release workflow publishes the section of a version as the
 GitHub Release notes, together with the QMC package `table-export-plus-vX.Y.Z.zip`.
 
+## [Unreleased]
+
+- Clearer extension description in the QMC/object library: mentions tab containers and exporting several tables into one workbook.
+
 ## [0.5.0] - 2026-11-20
 
 First release. MIT licensed.

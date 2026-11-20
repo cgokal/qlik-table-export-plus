@@ -1,6 +1,6 @@
 {
   "name": "Table Export Plus",
-  "description": "Exports straight tables to Excel including the totals row. Automatically preselects the tables on the active tab of a tab container.",
+  "description": "Exports straight tables to Excel including the totals row. Lists all tables on the sheet, also inside tab containers, preselects the active tab and exports the selected tables into one workbook.",
   "type": "visualization",
   "version": "0.5.0",
   "author": "Caner Gökal",

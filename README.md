@@ -1,6 +1,13 @@
 # Table Export Plus (Qlik Sense Enterprise extension)
 
-A button extension that exports straight tables to Excel **including the totals row**.
+A button extension that exports straight tables to Excel **including the totals row** — also the tables inside tab containers, several at once, into one workbook.
+
+## Why
+
+Qlik Sense's built-in *Export data* has two gaps this extension fills:
+
+1. **The totals row is missing.** A straight table shows its totals on screen, but the Excel file from *Export data* contains only the data rows. Table Export Plus adds the totals row, with the values computed by the Qlik engine.
+2. **Tables inside tab containers are tedious to export.** With *Export data* every table is exported on its own, and tables on other tabs first have to be opened. Table Export Plus lists all tables on the sheet, including those in tab containers (in tab order, skipping tabs hidden by a show condition), preselects the active tab, and exports the selected tables as separate sheets of a single Excel file.
 
 ## What it does
 
