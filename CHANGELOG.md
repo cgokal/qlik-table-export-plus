@@ -5,6 +5,7 @@ GitHub Release notes, together with the QMC package `table-export-plus-vX.Y.Z.zi
 
 ## [Unreleased]
 
+- CI: tests run on every push; for branches a pull request into `main` is opened automatically when they pass.
 - Clearer extension description in the QMC/object library: mentions tab containers and exporting several tables into one workbook.
 
 ## [0.5.0] - 2026-11-20

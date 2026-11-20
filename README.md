@@ -78,11 +78,21 @@ npm run build
 - `npm run smoke`: end-to-end browser test with a mocked qlik and tab container.
 - `npm run build`: builds the QMC zip into `dist/` (not committed; releases are built by GitHub Actions).
 
+## Making changes
+
+Changes go through a branch and a pull request, not directly to `main`:
+
+1. Push the change to a branch (e.g. `fix/...`, `feature/...`).
+2. The [CI workflow](.github/workflows/ci.yml) runs the unit and smoke tests on every push. When they pass on a branch, it opens a pull request into `main` (once; later pushes are added to the same pull request).
+3. Review the pull request and merge it. Nothing reaches `main` without this step.
+
+One-time setting: **Settings → Actions → General → Workflow permissions → Allow GitHub Actions to create and approve pull requests**.
+
 ## Releasing a new version
 
 1. Set the new version in `extension/table-export-plus.qext`, `package.json` and `VERSION` in `extension/table-export-plus.js`.
 2. Add a section `## [X.Y.Z] - YYYY-MM-DD` to `CHANGELOG.md`.
-3. Commit and push to `main`.
+3. Merge the change into `main` (see *Making changes*).
 4. Start the release in one of these ways:
    - **Actions** tab → **Release** → **Run workflow** → enter the version (e.g. `0.5.0`). The tag `vX.Y.Z` is created on `main`.
    - **Releases** page → **Draft a new release** → new tag `vX.Y.Z` on `main` → **Publish release**. The zip is attached to it a few minutes later.
