@@ -1,0 +1,83 @@
+name: CI
+
+# Runs the tests on every push. For a branch other than main, a pull request
+# into main is opened automatically once the tests pass (if none is open yet).
+# Merging stays a manual decision.
+#
+# Requires: Settings -> Actions -> General -> Workflow permissions ->
+# "Allow GitHub Actions to create and approve pull requests".
+#
+# Note: pull requests opened with the workflow token do not trigger other
+# workflows, so the tests run on push; the result is shown on the pull
+# request because it is the same commit.
+on:
+  push:
+    branches: ['**']
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: ${{ !github.event.deleted }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Browser smoke test
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+          npm run smoke
+
+  pull-request:
+    needs: test
+    if: ${{ github.ref_name != 'main' && !github.event.deleted }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Open a pull request into main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          OPEN=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq length)
+          if [ "$OPEN" != "0" ]; then
+            echo "A pull request for $BRANCH is already open; the new commits are added to it."
+            exit 0
+          fi
+          COMMITS=$(git rev-list --count origin/main..HEAD)
+          if [ "$COMMITS" = "0" ]; then
+            echo "No commits ahead of main; nothing to open."
+            exit 0
+          fi
+          TITLE=$(git log origin/main..HEAD --reverse --format=%s | sed -n '1p')
+          {
+            echo "Opened automatically after the tests passed on \`$BRANCH\`."
+            echo "Review the changes and merge when you are happy with them."
+            echo
+            echo "## Commits"
+            git log origin/main..HEAD --reverse --format='### %s%n%n%b' \
+              | grep -v -E '^(Co-Authored-By|Claude-Session):'
+          } > pr-body.md
+          gh pr create --base main --head "$BRANCH" --title "$TITLE" --body-file pr-body.md
