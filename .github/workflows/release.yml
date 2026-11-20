@@ -1,0 +1,127 @@
+name: Release
+
+# Tests the extension, builds the QMC zip and publishes it as a GitHub Release
+# with the notes from CHANGELOG.md. Three ways to start it:
+#   - Actions tab -> Release -> Run workflow, enter the version (e.g. 0.5.0):
+#     creates the tag vX.Y.Z on main and the release
+#   - Releases page -> Draft a new release with tag vX.Y.Z -> Publish:
+#     the zip is attached to that release
+#   - pushing a tag vX.Y.Z
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release, without "v" (e.g. 0.5.0)'
+        required: true
+  release:
+    types: [published]
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.inputs.version || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve version
+        id: v
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VERSION="${{ github.event.inputs.version }}"
+            VERSION="${VERSION#v}"
+          else
+            VERSION="${GITHUB_REF_NAME#v}"
+          fi
+          if ! echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Invalid version '$VERSION' (expected X.Y.Z)"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          # a manual run releases the current main; otherwise the tagged commit
+          ref: ${{ github.event_name == 'workflow_dispatch' && 'main' || github.ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check that the version matches the extension
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          QEXT=$(node -p "JSON.parse(require('fs').readFileSync('extension/table-export-plus.qext', 'utf8')).version")
+          PKG=$(node -p "require('./package.json').version")
+          JS=$(sed -n "s/.*var VERSION = '\([^']*\)'.*/\1/p" extension/table-export-plus.js)
+          echo "release=$VERSION qext=$QEXT package=$PKG js=$JS"
+          if [ "$VERSION" != "$QEXT" ] || [ "$VERSION" != "$PKG" ] || [ "$VERSION" != "$JS" ]; then
+            echo "::error::Version $VERSION does not match qext ($QEXT) / package.json ($PKG) / VERSION in JS ($JS)"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Browser smoke test
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+          npm run smoke
+
+      - name: Build QMC package
+        env:
+          TAG: ${{ steps.v.outputs.tag }}
+        run: |
+          npm run build
+          cp dist/table-export-plus.zip "dist/table-export-plus-$TAG.zip"
+
+      - name: Extract release notes
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          awk -v v="$VERSION" '
+            $0 ~ "^## \\[?" v "\\]?([^0-9.]|$)" { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "::error::No section for $VERSION in CHANGELOG.md"
+            exit 1
+          fi
+          cat release-notes.md
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.v.outputs.tag }}
+        run: |
+          ASSET="dist/table-export-plus-$TAG.zip"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # release created on the Releases page: attach the zip, keep notes written there
+            gh release upload "$TAG" "$ASSET" --clobber
+            if [ -z "$(gh release view "$TAG" --json body --jq .body)" ]; then
+              gh release edit "$TAG" --notes-file release-notes.md
+            fi
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+              echo "::error::Tag $TAG already exists without a release; push or delete it first"
+              exit 1
+            fi
+            gh release create "$TAG" "$ASSET" --target "$(git rev-parse HEAD)" \
+              --title "Table Export Plus $TAG" --notes-file release-notes.md
+          else
+            gh release create "$TAG" "$ASSET" --verify-tag \
+              --title "Table Export Plus $TAG" --notes-file release-notes.md
+          fi

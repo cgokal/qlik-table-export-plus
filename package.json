@@ -1,0 +1,25 @@
+{
+  "name": "table-export-plus",
+  "version": "0.5.0",
+  "description": "Qlik Sense extension: export straight tables to Excel with totals row",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "smoke": "node test/smoke/run.js",
+    "build": "mkdir -p dist && rm -f dist/table-export-plus.zip && cd extension && zip -r ../dist/table-export-plus.zip . -x \"*.DS_Store\" && cd .. && zip -j dist/table-export-plus.zip LICENSE THIRD_PARTY_NOTICES.md"
+  },
+  "keywords": [],
+  "author": "Caner Gökal",
+  "license": "MIT",
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  },
+  "devDependencies": {
+    "requirejs": "^2.3.7"
+  },
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cgokal/qlik-table-export-plus.git"
+  }
+}

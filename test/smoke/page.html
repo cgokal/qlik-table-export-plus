@@ -1,0 +1,139 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>smoke</title>
+<style>.cell{border:1px solid #ccc;margin:8px;height:120px}.hidden-tab{display:none}</style>
+</head>
+<body>
+  <!-- Mimics the Qlik DOM: objects carry their id as an attribute -->
+  <div class="cell" id="ext" style="height:60px"></div>
+  <div class="cell" tid="tblTop">Sheet table</div>
+  <div class="cell" tid="tabC">
+    <div class="tab-content"><div data-qid="tblA">Region Sales (active tab)</div></div>
+    <div class="tab-content hidden-tab"><div data-qid="tblB">Product Quantity (hidden tab)</div></div>
+    <div class="tab-content hidden-tab"><div data-qid="tblC">Newest Table (hidden tab)</div></div>
+  </div>
+  <!-- Mirrors the sn-tabbed-container DOM (Qlik Sense May 2026): tab buttons carry the childRefId -->
+  <div class="cell" tid="tabE">
+    <div role="tablist">
+      <button role="tab" aria-selected="true" id="tab-tabE-refTabA1" data-testid="container-tab-refTabA1">Open Items</button>
+      <button role="tab" aria-selected="false" id="tab-tabE-refTabB2" data-testid="container-tab-refTabB2">Closed Items</button>
+    </div>
+    <div role="tabpanel"><article class="qv-object qv-object-aaaa1111-0001 qv-object-sn-table">table</article></div>
+  </div>
+  <div class="cell" tid="tabD">
+    <div role="tablist"><button role="tab">Beta Table</button><button role="tab">Alpha Table</button></div>
+    <div class="tab-content"><div data-qid="tblD2">Beta Table (active tab)</div></div>
+    <div class="tab-content hidden-tab"><div data-qid="tblD1">Alpha Table (hidden tab)</div></div>
+  </div>
+<script src="/require.js"></script>
+<script>
+  // --- Mock engine objects ---------------------------------------------------
+  function obj(id, layout, children, props) {
+    return {
+      id: id,
+      getLayout: () => Promise.resolve(layout),
+      getChildInfos: () => Promise.resolve((children || []).map(c => ({ qId: c }))),
+      getProperties: () => Promise.resolve(props || {}),
+      exportData: () => Promise.resolve({ qUrl: '/tempcontent/' + layout._file + '?serverNodeId=1' })
+    };
+  }
+  var objects = {
+    s1: obj('s1', { qInfo: { qType: 'sheet' }, qMeta: { title: 'Sales Overview / België?' } }, ['extObj', 'tabC', 'tblTop', 'tabD', 'pivot1', 'pivot2', 'tabE'],
+      { cells: [{ name: 'extObj', row: 0, col: 0 }, { name: 'tabC', row: 6, col: 0 }, { name: 'tblTop', row: 2, col: 0 }, { name: 'tabD', row: 12, col: 0 }, { name: 'tabE', row: 4, col: 0 }] }),
+    extObj: obj('extObj', { qInfo: { qType: 'table-export-plus' } }),
+    tblTop: obj('tblTop', {
+      _file: 't3.xlsx', qInfo: { qType: 'sn-table' }, title: 'Sheet Table',
+      totals: { show: false, position: 'bottom', label: 'Grand total' },
+      qHyperCube: { qDimensionInfo: [{ qFallbackTitle: 'Customer' }], qMeasureInfo: [{ qFallbackTitle: 'Revenue' }], qGrandTotalRow: [{ qNum: 10, qText: '10' }] }
+    }),
+    // Tab container: getChildInfos returns creation order (A, B, C); the newest table C was moved
+    // to the first tab, which is only visible in the properties (under an arbitrary key name)
+    tabC: obj('tabC', { qInfo: { qType: 'sn-tabbed-container' }, title: 'Sales Tabs' }, ['tblA', 'tblB', 'tblC'],
+      { qInfo: { qId: 'tabC' }, tabs: [{ label: 'Newest', content: 'tblC' }, { label: 'Region', content: 'tblA' }, { label: 'Product', content: 'tblB' }] }),
+    // Tab container whose properties do not reference its children: order comes from the tab headers on screen
+    tabD: obj('tabD', { qInfo: { qType: 'sn-tabbed-container' }, title: 'Other Tabs' }, ['tblD1', 'tblD2'],
+      { qInfo: { qId: 'tabD' }, tabs: [{ label: 'Beta Table' }, { label: 'Alpha Table' }] }),
+    tblD1: obj('tblD1', {
+      _file: 't2.xlsx', qInfo: { qType: 'sn-table' }, title: 'Alpha Table',
+      qHyperCube: { qDimensionInfo: [{ qFallbackTitle: 'Product' }], qMeasureInfo: [{ qFallbackTitle: 'Quantity' }], qGrandTotalRow: [{ qNum: 7, qText: '7' }] }
+    }),
+    tblD2: obj('tblD2', {
+      _file: 't2.xlsx', qInfo: { qType: 'sn-table' }, title: 'Beta Table',
+      qHyperCube: { qDimensionInfo: [{ qFallbackTitle: 'Product' }], qMeasureInfo: [{ qFallbackTitle: 'Quantity' }], qGrandTotalRow: [{ qNum: 7, qText: '7' }] }
+    }),
+    // sn-tabbed-container structure: tabs in props.objects reference children by childRefId; untitled tables;
+    // creation order differs from tab order; the third tab has show condition "0"
+    tabE: obj('tabE', {
+        qInfo: { qType: 'sn-tabbed-container' }, title: '',
+        qChildList: { qItems: [
+          { qInfo: { qId: 'cccc3333-0003' }, qData: { childRefId: 'refTabC3' } },
+          { qInfo: { qId: 'bbbb2222-0002' }, qData: { childRefId: 'refTabB2' } },
+          { qInfo: { qId: 'aaaa1111-0001' }, qData: { childRefId: 'refTabA1' } }
+        ] },
+        objects: [
+          { childRefId: 'refTabA1', label: 'Open Items', condition: 0 },
+          { childRefId: 'refTabB2', label: 'Closed Items', condition: 0 },
+          { childRefId: 'refTabC3', label: 'Closed Items', condition: 0 }
+        ]
+      }, ['cccc3333-0003', 'bbbb2222-0002', 'aaaa1111-0001'],
+      { qInfo: { qId: 'tabE', qType: 'sn-tabbed-container' }, objects: [
+        { childRefId: 'refTabA1', label: 'Open Items', condition: { qValueExpression: { qExpr: '' } } },
+        { childRefId: 'refTabB2', label: 'Closed Items', condition: { qValueExpression: { qExpr: '' } } },
+        { childRefId: 'refTabC3', label: 'Closed Items', condition: { qValueExpression: { qExpr: '0' } } }
+      ] }),
+    'aaaa1111-0001': obj('aaaa1111-0001', {
+      _file: 't1.xlsx', qInfo: { qType: 'sn-table' }, title: '',
+      qHyperCube: { qDimensionInfo: [{ qFallbackTitle: 'Region' }], qMeasureInfo: [{ qFallbackTitle: 'Sales' }], qGrandTotalRow: [{ qNum: 150, qText: '150' }] }
+    }, [], { childRefId: 'refTabA1' }),
+    'bbbb2222-0002': obj('bbbb2222-0002', {
+      _file: 't2.xlsx', qInfo: { qType: 'sn-table' }, title: '',
+      qHyperCube: { qDimensionInfo: [{ qFallbackTitle: 'Product' }], qMeasureInfo: [{ qFallbackTitle: 'Quantity' }], qGrandTotalRow: [{ qNum: 7, qText: '7' }] }
+    }, [], { childRefId: 'refTabB2' }),
+    'cccc3333-0003': obj('cccc3333-0003', {
+      _file: 't2.xlsx', qInfo: { qType: 'sn-table' }, title: '',
+      qHyperCube: { qDimensionInfo: [{ qFallbackTitle: 'Product' }], qMeasureInfo: [{ qFallbackTitle: 'Quantity' }], qGrandTotalRow: [{ qNum: 7, qText: '7' }] }
+    }, [], { childRefId: 'refTabC3' }),
+    // Pivot tables must never be listed
+    pivot1: obj('pivot1', { qInfo: { qType: 'pivot-table' }, title: 'Legacy Pivot' }),
+    pivot2: obj('pivot2', { qInfo: { qType: 'sn-pivot-table' }, title: 'New Pivot' }),
+    tblC: obj('tblC', {
+      _file: 't2.xlsx', qInfo: { qType: 'sn-table' }, title: 'Newest Table',
+      qHyperCube: { qDimensionInfo: [{ qFallbackTitle: 'Product' }], qMeasureInfo: [{ qFallbackTitle: 'Quantity' }], qGrandTotalRow: [{ qNum: 7, qText: '7' }] }
+    }),
+    tblA: obj('tblA', {
+      _file: 't1.xlsx', qInfo: { qType: 'sn-table' }, title: 'Region Sales',
+      totals: { show: true, position: 'noTotals', label: '' },
+      qHyperCube: { qDimensionInfo: [{ qFallbackTitle: 'Region' }], qMeasureInfo: [{ qFallbackTitle: 'Sales' }], qGrandTotalRow: [{ qNum: 150, qText: '150' }] }
+    }),
+    tblB: obj('tblB', {
+      _file: 't2.xlsx', qInfo: { qType: 'table' }, title: 'Product Quantity',
+      qHyperCube: { qDimensionInfo: [{ qFallbackTitle: 'Product' }], qMeasureInfo: [{ qFallbackTitle: 'Quantity' }], qGrandTotalRow: [{ qNum: 7, qText: '7' }] }
+    })
+  };
+  var enigmaApp = { getObject: id => objects[id] ? Promise.resolve(objects[id]) : Promise.reject(new Error('no ' + id)) };
+
+  define('qlik', [], function () {
+    return {
+      Promise: Promise,
+      navigation: {
+        EDIT: 'edit', ANALYSIS: 'analysis',
+        getMode: () => window.__mode || 'analysis',
+        getCurrentSheetId: () => ({ success: true, sheetId: 's1' })
+      },
+      currApp: () => ({ model: { enigmaModel: enigmaApp } })
+    };
+  });
+  // jQuery-like $element
+  require.config({ baseUrl: '/ext' });
+  require(['table-export-plus'], function (ext) {
+    var layout = Object.assign({}, ext.initialProperties, { filePrefix: 'Report', asciiFileName: true, debug: true });
+    layout.style = Object.assign({}, layout.style, {
+      fontSize: 18, fontColor: { index: -1, color: '#123456' }, bgColorExpr: 'rgb(255, 200, 0)',
+      italic: true, borderRadius: 12, borderWidth: 3, borderColor: { index: -1, color: '#ff0000' }, size: 'fill'
+    });
+    layout.icon = { show: true, name: 'table', position: 'right' };
+    ext.paint.call({}, [document.getElementById('ext')], layout);
+    window.__ext = ext;
+    window.__layout = layout;
+  });
+</script>
+</body></html>
