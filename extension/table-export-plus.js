@@ -21,7 +21,7 @@ define([
   var ExcelJS = ExcelJSModule || window.ExcelJS;
   var NS = 'tep';
   var SELF_TYPE = 'table-export-plus';
-  var VERSION = '0.5.0';
+  var VERSION = '0.6.0';
 
   // Exportable object types: straight tables ("table", "sn-table", ...) and pivot tables
   // ("pivot-table", "sn-pivot-table"). Returns 'table', 'pivot' or null (see core.classifyObjectType).
