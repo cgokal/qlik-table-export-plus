@@ -11,7 +11,7 @@ Qlik Sense's built-in *Export data* has two gaps this extension fills:
 
 ## What it does
 
-- On click, it lists every table on the current sheet, including tables inside the Dashboard objects Tab container and other containers.
+- On click, it lists every table and pivot table on the current sheet, including tables inside the Dashboard objects Tab container and other containers.
 - Tables on the **active tab**, and tables placed directly on the sheet, are preselected. Tables on other tabs can be ticked as well.
 - For each table it takes Qlik's **native xlsx export**, so number formats and headers stay as they are in Qlik. It then appends the totals row using the values computed by the engine (`qGrandTotalRow`).
   - The totals row position (top or bottom) and its label come from the table's own settings.
@@ -51,7 +51,7 @@ Some Qlik-specific assumptions in the code could not be verified without a Qlik 
 2. **Table order:** if the order in the menu does not match the tab order, enable **Debug**, open the menu and click **Download diagnostics**. Share the downloaded `table-export-plus-diagnostics.json`. It contains the sheet and container properties, the creation order, the order used and the tab headers found on screen; table definitions (expressions) are not included.
 3. **Copy / paste style:** copy the style of one button and paste it into another; the target should update immediately. A background image from one app's media library may not exist in another app.
 4. **Background image:** pick an image from the media library and check that it is displayed (relative URLs get the virtual proxy prefix).
-5. **Tables missing from the menu:** check the object types (`type`) in the debug output. Any type containing "table" that is not a pivot is treated as a table.
+5. **Tables missing from the menu:** check the object types (`type`) in the debug output. Any type containing "table" is treated as a table; types containing "pivot" are listed as pivot tables (tag `pivot`).
 6. **Download error (HTTP 4xx):** this may be related to the virtual proxy prefix. Share the error message and the structure of the URL you open the app with.
 7. **Totals values:** compare on-screen totals with the Excel totals. Try the "Auto", "Sum" and "None" totals functions.
 8. **File name:** if file names with accented characters arrive broken, enable "Replace accented characters in file name".
@@ -108,7 +108,7 @@ Files:
 ## Known limitations / next steps
 
 - Active tab detection relies on the DOM, not an official API. A short regression test is recommended after Qlik upgrades. If detection breaks, export still works; only the preselection is lost.
-- Pivot tables are not supported (out of scope).
+- Pivot tables are exported with Qlik's native export as is: no totals row is added (a pivot shows its own totals), and the result has not been verified in Qlik yet (see `docs/NOTES.md`).
 - For very large tables (hundreds of thousands of rows) adding the totals row in the browser can take a few seconds.
 - Possible additions: a "Filters" sheet showing the current selections, showing tab labels in the menu.
 

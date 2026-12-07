@@ -92,9 +92,16 @@
       _file: 't2.xlsx', qInfo: { qType: 'sn-table' }, title: '',
       qHyperCube: { qDimensionInfo: [{ qFallbackTitle: 'Product' }], qMeasureInfo: [{ qFallbackTitle: 'Quantity' }], qGrandTotalRow: [{ qNum: 7, qText: '7' }] }
     }, [], { childRefId: 'refTabC3' }),
-    // Pivot tables must never be listed
-    pivot1: obj('pivot1', { qInfo: { qType: 'pivot-table' }, title: 'Legacy Pivot' }),
-    pivot2: obj('pivot2', { qInfo: { qType: 'sn-pivot-table' }, title: 'New Pivot' }),
+    // Pivot tables are listed and exported as the native export delivers them (no totals row added,
+    // even though the hypercube carries a grand total row)
+    pivot1: obj('pivot1', {
+      _file: 'p1.xlsx', qInfo: { qType: 'pivot-table' }, title: 'Legacy Pivot',
+      qHyperCube: { qMode: 'P', qDimensionInfo: [{ qFallbackTitle: 'Region' }], qMeasureInfo: [{ qFallbackTitle: 'Sales' }], qGrandTotalRow: [{ qNum: 999, qText: '999' }] }
+    }),
+    pivot2: obj('pivot2', {
+      _file: 'p2.xlsx', qInfo: { qType: 'sn-pivot-table' }, title: 'New Pivot',
+      qHyperCube: { qMode: 'P', qDimensionInfo: [{ qFallbackTitle: 'Region' }], qMeasureInfo: [{ qFallbackTitle: 'Sales' }] }
+    }),
     tblC: obj('tblC', {
       _file: 't2.xlsx', qInfo: { qType: 'sn-table' }, title: 'Newest Table',
       qHyperCube: { qDimensionInfo: [{ qFallbackTitle: 'Product' }], qMeasureInfo: [{ qFallbackTitle: 'Quantity' }], qGrandTotalRow: [{ qNum: 7, qText: '7' }] }

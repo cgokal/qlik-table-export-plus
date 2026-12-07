@@ -19,8 +19,23 @@ async function nativeXlsx(headers, rows) {
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
 
+// Mimics the native export of a pivot table: two header rows with merged cells
+async function pivotXlsx() {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('Sheet1');
+  ws.addRow(['Region', '2025', null, '2026', null]);
+  ws.addRow([null, 'Sales', 'Qty', 'Sales', 'Qty']);
+  ws.addRow(['North', 1, 2, 3, 4]);
+  ws.mergeCells('A1:A2');
+  ws.mergeCells('B1:C1');
+  ws.mergeCells('D1:E1');
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}
+
 (async () => {
   const files = {
+    '/vp/tempcontent/p1.xlsx': await pivotXlsx(),
+    '/vp/tempcontent/p2.xlsx': await nativeXlsx(['Region', 'Sales'], [['East', 5]]),
     '/vp/tempcontent/t1.xlsx': await nativeXlsx(['Region', 'Sales'], [['North', 100], ['South', 50]]),
     '/vp/tempcontent/t2.xlsx': await nativeXlsx(['Product', 'Quantity'], [['A', 3], ['B', 4]]),
     '/vp/tempcontent/t3.xlsx': await nativeXlsx(['Customer', 'Revenue'], [['X', 10]])
@@ -102,9 +117,14 @@ async function nativeXlsx(headers, rows) {
       { name: 'Region Sales', tag: 'active tab', checked: true },
       { name: 'Product Quantity', tag: 'other tab', checked: false },
       { name: 'Beta Table', tag: 'active tab', checked: true },
-      { name: 'Alpha Table', tag: 'other tab', checked: false }
+      { name: 'Alpha Table', tag: 'other tab', checked: false },
+      { name: 'Legacy Pivot', tag: 'on sheet', checked: true },
+      { name: 'New Pivot', tag: 'on sheet', checked: true }
     ]);
-    assert.deepEqual(groups, ['Sheet', 'Tab container', 'Sales Tabs', 'Other Tabs']);
+    assert.deepEqual(groups, ['Sheet', 'Tab container', 'Sales Tabs', 'Other Tabs', 'Sheet']);
+    // pivots carry an extra "pivot" tag, tables do not
+    const pivotTags = await page.$$eval('.tep-item', els => els.map(e => e.querySelectorAll('.tep-tag').length));
+    assert.deepEqual(pivotTags, [1, 1, 1, 1, 1, 1, 1, 1, 2, 2]);
 
     // diagnostics download (debug mode)
     const [diagDl] = await Promise.all([
@@ -119,7 +139,6 @@ async function nativeXlsx(headers, rows) {
     assert.deepEqual(diag.objects.find(o => o.id === 'tabE').hiddenByCondition, ['cccc3333-0003']);
     assert.deepEqual(diag.dom.tabD.tabLabels, ['Beta Table', 'Alpha Table']);
     assert.ok(diag.objects.some(o => o.id === 'tabD' && o.orderSource === 'creation' && o.properties && o.layout && o.layout.title === 'Other Tabs'));
-    assert.ok(!items.some(i => /pivot/i.test(i.name)), 'pivot tables must not be listed');
     assert.ok(diag.objects.some(o => o.id === 'tblA' && o.table && !o.properties));
 
     const [download] = await Promise.all([
@@ -142,8 +161,14 @@ async function nativeXlsx(headers, rows) {
       { name: 'Sheet Table', rows: [['Customer', 'Revenue'], ['X', 10], ['Grand total', 10]] },
       { name: 'Open Items', rows: [['Region', 'Sales'], ['Totals', 150], ['North', 100], ['South', 50]] },
       { name: 'Region Sales', rows: [['Region', 'Sales'], ['Totals', 150], ['North', 100], ['South', 50]] },
-      { name: 'Beta Table', rows: [['Product', 'Quantity'], ['Totals', 7], ['A', 3], ['B', 4]] }
+      { name: 'Beta Table', rows: [['Product', 'Quantity'], ['Totals', 7], ['A', 3], ['B', 4]] },
+      // pivots: native export as is, no totals row (the hypercube grand total 999 must not appear)
+      { name: 'Legacy Pivot', // ExcelJS reports the master value for every cell of a merged range
+      rows: [['Region', '2025', '2025', '2026', '2026'], ['Region', 'Sales', 'Qty', 'Sales', 'Qty'], ['North', 1, 2, 3, 4]] },
+      { name: 'New Pivot', rows: [['Region', 'Sales'], ['East', 5]] }
     ]);
+    // merged pivot headers survive the copy into the combined workbook
+    assert.deepEqual(wb.getWorksheet('Legacy Pivot').model.merges.slice().sort(), ['A1:A2', 'B1:C1', 'D1:E1']);
     assert.equal(wb.worksheets[1].getRow(2).getCell(2).font.bold, true);
     // empty label: no fallback text, icon only
     const emptyLabel = await page.evaluate(() => {

@@ -157,6 +157,36 @@ test('copyWorksheet: values, formats and widths are copied', async () => {
   assert.equal(ws.getRow(3).getCell(3).numFmt, '#,##0.00');
 });
 
+test('copyWorksheet: merged cells (pivot headers) are copied', async () => {
+  const src = new ExcelJS.Workbook();
+  const sws = src.addWorksheet('Pivot');
+  sws.addRow(['Region', '2025', null, '2026', null]);
+  sws.addRow([null, 'Sales', 'Qty', 'Sales', 'Qty']);
+  sws.addRow(['North', 1, 2, 3, 4]);
+  sws.mergeCells('B1:C1');
+  sws.mergeCells('D1:E1');
+  sws.mergeCells('A1:A2');
+  const out = new ExcelJS.Workbook();
+  core.copyWorksheet(sws, out.addWorksheet('Copy'));
+  const ws = (await roundTrip(out)).worksheets[0];
+  assert.deepEqual(ws.model.merges.slice().sort(), ['A1:A2', 'B1:C1', 'D1:E1']);
+  assert.equal(ws.getCell('B1').value, '2025');
+  assert.equal(ws.getCell('D1').value, '2026');
+  assert.deepEqual(vals(ws.getRow(3)), ['North', 1, 2, 3, 4]);
+});
+
+test('classifyObjectType: tables, pivots, everything else', () => {
+  assert.equal(core.classifyObjectType('sn-table'), 'table');
+  assert.equal(core.classifyObjectType('table'), 'table');
+  assert.equal(core.classifyObjectType('pivot-table'), 'pivot');
+  assert.equal(core.classifyObjectType('sn-pivot-table'), 'pivot');
+  assert.equal(core.classifyObjectType('SN-Pivot-Table'), 'pivot');
+  assert.equal(core.classifyObjectType('table-export-plus'), null);
+  assert.equal(core.classifyObjectType('sn-tabbed-container'), null);
+  assert.equal(core.classifyObjectType('barchart'), null);
+  assert.equal(core.classifyObjectType(undefined), null);
+});
+
 test('sanitizeSheetName: forbidden characters, 31 char limit, uniqueness', () => {
   const used = {};
   assert.equal(core.sanitizeSheetName('Sales / Region [2026]', used), 'Sales Region 2026');
