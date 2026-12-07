@@ -5,6 +5,8 @@ GitHub Release notes, together with the QMC package `table-export-plus-vX.Y.Z.zi
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-07
+
 - Pivot tables (`pivot-table`, `sn-pivot-table`) are listed with a `pivot` tag and exported with Qlik's native export as is; no totals row is added. Merged header cells are kept when several objects are exported into one workbook.
 - CI: tests run on every push; for branches a pull request into `main` is opened automatically when they pass.
 - Clearer extension description in the QMC/object library: mentions tab containers and exporting several tables into one workbook.
