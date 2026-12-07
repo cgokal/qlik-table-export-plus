@@ -246,8 +246,22 @@
       });
       dRow.commit && dRow.commit();
     });
+    // merged cells (multi-level pivot headers); after the values, so merged cells keep their master value
+    var merges = (src.model && src.model.merges) || [];
+    merges.forEach(function (range) { dst.mergeCells(range); });
     if (src.views && src.views.length) dst.views = JSON.parse(JSON.stringify(src.views));
     return dst;
+  }
+
+  /**
+   * Classifies a Qlik object type: 'table' (straight table, new or legacy), 'pivot' (pivot table,
+   * new or legacy) or null (anything else, including this extension itself).
+   */
+  function classifyObjectType(type) {
+    if (!type) return null;
+    var t = String(type).toLowerCase();
+    if (t === 'table-export-plus' || t.indexOf('table') === -1) return null;
+    return t.indexOf('pivot') !== -1 ? 'pivot' : 'table';
   }
 
   /**
@@ -697,6 +711,7 @@
     buildTotalRow: buildTotalRow,
     applyTotals: applyTotals,
     copyWorksheet: copyWorksheet,
+    classifyObjectType: classifyObjectType,
     sanitizeSheetName: sanitizeSheetName,
     buildFileName: buildFileName,
     toAscii: toAscii,

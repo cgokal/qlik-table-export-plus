@@ -23,12 +23,10 @@ define([
   var SELF_TYPE = 'table-export-plus';
   var VERSION = '0.5.0';
 
-  // Object types treated as tables: any type containing "table" that is not a pivot.
-  // (covers legacy "table", "sn-table", the new straight table, etc.)
-  function isTableType(type) {
-    if (!type) return false;
-    var t = String(type).toLowerCase();
-    return t.indexOf('table') !== -1 && t.indexOf('pivot') === -1 && t !== SELF_TYPE;
+  // Exportable object types: straight tables ("table", "sn-table", ...) and pivot tables
+  // ("pivot-table", "sn-pivot-table"). Returns 'table', 'pivot' or null (see core.classifyObjectType).
+  function tableKind(type) {
+    return core.classifyObjectType(type);
   }
 
   // ---------------------------------------------------------------------------
@@ -148,14 +146,16 @@ define([
         if (!model) return;
         return model.getLayout().then(function (layout) {
           var type = layout.qInfo && layout.qInfo.qType;
-          if (isTableType(type)) {
-            diag.push({ id: id, type: type, title: titleOf(layout), tab: ctx.tab || null, table: true });
+          var kind = tableKind(type);
+          if (kind) {
+            diag.push({ id: id, type: type, title: titleOf(layout), tab: ctx.tab || null, table: true, kind: kind });
             found.push({
               id: id,
               type: type,
+              kind: kind,
               model: model,
               // tables often have no title; inside a tab container the tab label is the natural name
-              title: titleOf(layout) || (ctx.tab && ctx.tab.label) || ('Table ' + (found.length + 1)),
+              title: titleOf(layout) || (ctx.tab && ctx.tab.label) || ((kind === 'pivot' ? 'Pivot ' : 'Table ') + (found.length + 1)),
               container: ctx.container,
               tabRefId: ctx.tab ? ctx.tab.refId : null
             });
@@ -457,8 +457,10 @@ define([
         var wb = new ExcelJS.Workbook();
         return wb.xlsx.load(buf).then(function () {
           var ws = wb.worksheets[0];
-          var info = core.applyTotals(ws, layout);
-          return { workbook: wb, worksheet: ws, totals: info, title: table.title };
+          // Pivot tables show their own totals inside the pivot, so the native export is used as is.
+          var isPivot = table.kind === 'pivot';
+          var info = isPivot ? { added: false, position: null, row: null } : core.applyTotals(ws, layout);
+          return { workbook: wb, worksheet: ws, totals: info, title: table.title, pivot: isPivot };
         });
       });
     });
@@ -598,7 +600,8 @@ define([
         var row = el('label', { class: NS + '-item', title: t.title + ' (' + t.id + ')' }, [
           box,
           el('span', { class: NS + '-name', text: t.title }),
-          el('span', { class: NS + '-tag' + (v === true || !t.container ? '' : ' off'), text: tagText })
+          el('span', { class: NS + '-tag' + (v === true || !t.container ? '' : ' off'), text: tagText }),
+          t.kind === 'pivot' ? el('span', { class: NS + '-tag off', text: 'pivot' }) : null
         ]);
         list.appendChild(row);
         checks.push({ box: box, table: t });
@@ -623,7 +626,7 @@ define([
       exportBtn.disabled = true;
       setStatus('Preparing… (' + selected.length + ' table(s))');
       runExport(selected, sub.textContent.replace(/^Sheet: /, ''), settings).then(function (r) {
-        var noTotals = r.results.filter(function (x) { return !x.totals.added; }).map(function (x) { return x.title; });
+        var noTotals = r.results.filter(function (x) { return !x.pivot && !x.totals.added; }).map(function (x) { return x.title; });
         if (noTotals.length) {
           setStatus('Downloaded. Tables with totals turned off were exported without totals: ' + noTotals.join(', '));
           exportBtn.disabled = false;

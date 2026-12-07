@@ -34,8 +34,12 @@ extension does; this file records *why* it works the way it does and what is sti
 
 ### Object types
 
-- Tables: `sn-table` (new straight table) and `table` (legacy). Any type containing "table" that is
-  not a pivot is treated as a table; `pivot-table` and `sn-pivot-table` are never listed.
+- Tables: `sn-table` (new straight table) and `table` (legacy). Any type containing "table" is
+  treated as a table.
+- Pivot tables: `pivot-table` (legacy) and `sn-pivot-table`. Listed with a `pivot` tag
+  (`core.classifyObjectType`). **Design decision:** a pivot shows its own totals inside the pivot, so
+  the native export is used as is and `applyTotals` is skipped. Merged header cells of the native
+  export are copied by `copyWorksheet` (needed when several objects go into one workbook).
 - Containers seen on real sheets: `sn-tabbed-container` (Dashboard objects tab container),
   `sn-layout-container`, plus objects without children (`sn-shape`, `filterpane`, `action-button`,
   `sn-nav-menu`).
@@ -99,6 +103,9 @@ Confirmed by the owner in Qlik Sense May 2026:
 
 Not yet confirmed in Qlik (tested only with mocks that mirror the real structure):
 
+- Pivot tables: `exportData('OOXML', '/qHyperCubeDef')` on a pivot, what the native file contains
+  (multi-level headers, collapsed/expanded rows, totals) and that merged headers are copied correctly.
+  If it differs, ask the owner for **Download diagnostics** plus a native pivot export.
 - v0.5.0 tab container handling: tabs hidden by a show condition are not listed, untitled tables
   named after their tab, active tab from the selected tab header.
 - Show conditions that are expressions (variables, selections) rather than a literal `0`.
