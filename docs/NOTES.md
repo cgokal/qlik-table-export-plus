@@ -93,6 +93,20 @@ extension does; this file records *why* it works the way it does and what is sti
   instead of guessing Qlik structures. The file contains the user's real app names; never copy
   those values into the repository.
 
+### Tables without data
+
+- Reported bug: `exportData` on a table/pivot without data makes Qlik show its own "Export failed -
+  There is no data to export" dialog; the engine error code is **13001**. Reproduced by the owner on a
+  pivot table.
+- Design decision (owner): flag such tables in the menu (*no data* tag, disabled checkbox, not
+  preselected, skipped by *Select all*) instead of letting the export fail.
+- Detection: `core.isEmptyHyperCube(layout)` is true when `layout.qHyperCube.qSize` has `qcx` or `qcy`
+  equal to 0. Safety net: `core.isNoDataError(err)` (code 13001) makes `exportOne` skip the table;
+  `runExport` reports the skipped tables and does not download an empty file.
+- Not yet confirmed in Qlik: that `qSize` is 0 for an empty pivot (and straight table) layout. If an
+  empty table is not flagged, the safety net still prevents the error dialog, but the table stays
+  ticked. Ask for **Download diagnostics** (it now includes `empty` and `qSize` per table).
+
 ## Verified in Qlik vs. not yet
 
 Confirmed by the owner in Qlik Sense May 2026:
@@ -103,6 +117,7 @@ Confirmed by the owner in Qlik Sense May 2026:
 
 Not yet confirmed in Qlik (tested only with mocks that mirror the real structure):
 
+- Empty-table detection via `qSize` and error code 13001 (see *Tables without data*).
 - Pivot tables: `exportData('OOXML', '/qHyperCubeDef')` on a pivot, what the native file contains
   (multi-level headers, collapsed/expanded rows, totals) and that merged headers are copied correctly.
   If it differs, ask the owner for **Download diagnostics** plus a native pivot export.

@@ -119,12 +119,29 @@ async function pivotXlsx() {
       { name: 'Beta Table', tag: 'active tab', checked: true },
       { name: 'Alpha Table', tag: 'other tab', checked: false },
       { name: 'Legacy Pivot', tag: 'on sheet', checked: true },
-      { name: 'New Pivot', tag: 'on sheet', checked: true }
+      { name: 'New Pivot', tag: 'on sheet', checked: true },
+      { name: 'Empty Pivot', tag: 'on sheet', checked: false },
+      { name: 'Surprise Pivot', tag: 'on sheet', checked: true }
     ]);
+    // a table without data is flagged, cannot be ticked and is skipped by "Select all"
+    const emptyRow = await page.$eval('.tep-item:has-text("Empty Pivot")', e => ({
+      disabled: e.querySelector('input').disabled, tags: [...e.querySelectorAll('.tep-tag')].map(t => t.textContent)
+    }));
+    assert.deepEqual(emptyRow, { disabled: true, tags: ['on sheet', 'pivot', 'no data'] });
+    assert.match(await page.textContent('.tep-status'), /1 without data/);
     assert.deepEqual(groups, ['Sheet', 'Tab container', 'Sales Tabs', 'Other Tabs', 'Sheet']);
     // pivots carry an extra "pivot" tag, tables do not
     const pivotTags = await page.$$eval('.tep-item', els => els.map(e => e.querySelectorAll('.tep-tag').length));
-    assert.deepEqual(pivotTags, [1, 1, 1, 1, 1, 1, 1, 1, 2, 2]);
+    assert.deepEqual(pivotTags, [1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 3, 2]);
+
+    await page.click('.tep-ft .tep-link:has-text("Select all")');
+    assert.equal(await page.$eval('.tep-item:has-text("Empty Pivot") input', i => i.checked), false);
+    assert.equal(await page.$$eval('.tep-item input:not(:disabled)', is => is.every(i => i.checked)), true);
+    await page.click('.tep-ft .tep-link:has-text("Clear selection")');
+    // restore the default preselection for the export below
+    for (const name of ['Sheet Table', 'Open Items', 'Region Sales', 'Beta Table', 'Legacy Pivot', 'New Pivot', 'Surprise Pivot']) {
+      await page.check(`.tep-item:has-text("${name}") input`);
+    }
 
     // diagnostics download (debug mode)
     const [diagDl] = await Promise.all([
@@ -145,6 +162,8 @@ async function pivotXlsx() {
       page.waitForEvent('download'),
       page.click('.tep-ft .tep-btn')
     ]);
+    // the pivot the engine refused (13001) is skipped and reported, the other tables are still exported
+    await page.waitForFunction(() => /Skipped, no data: Surprise Pivot/.test(document.querySelector('.tep-status').textContent));
     const fileName = download.suggestedFilename();
     console.log('File:', fileName);
     assert.match(fileName, /^Report_Sales Overview Belgie_\d{8}_\d{4}\.xlsx$/);
@@ -170,6 +189,17 @@ async function pivotXlsx() {
     // merged pivot headers survive the copy into the combined workbook
     assert.deepEqual(wb.getWorksheet('Legacy Pivot').model.merges.slice().sort(), ['A1:A2', 'B1:C1', 'D1:E1']);
     assert.equal(wb.worksheets[1].getRow(2).getCell(2).font.bold, true);
+    // only tables without data selected: nothing is downloaded and the user is told why
+    await page.click('.tep-ft .tep-link:has-text("Select all")');
+    await page.click('.tep-ft .tep-link:has-text("Clear selection")');
+    await page.check('.tep-item:has-text("Surprise Pivot") input');
+    let unexpectedDownload = false;
+    page.once('download', () => { unexpectedDownload = true; });
+    await page.click('.tep-ft .tep-btn');
+    await page.waitForFunction(() => /Nothing was exported: there is no data in Surprise Pivot/.test(document.querySelector('.tep-status').textContent));
+    assert.equal(unexpectedDownload, false);
+    await page.click('.tep-ft .tep-sec');
+
     // empty label: no fallback text, icon only
     const emptyLabel = await page.evaluate(() => {
       const root = document.getElementById('ext');

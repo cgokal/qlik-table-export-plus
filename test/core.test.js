@@ -187,6 +187,24 @@ test('classifyObjectType: tables, pivots, everything else', () => {
   assert.equal(core.classifyObjectType(undefined), null);
 });
 
+test('isEmptyHyperCube: only a known size of zero counts as empty', () => {
+  assert.equal(core.isEmptyHyperCube({ qHyperCube: { qSize: { qcx: 3, qcy: 0 } } }), true);
+  assert.equal(core.isEmptyHyperCube({ qHyperCube: { qSize: { qcx: 0, qcy: 5 } } }), true);
+  assert.equal(core.isEmptyHyperCube({ qHyperCube: { qSize: { qcx: 3, qcy: 5 } } }), false);
+  assert.equal(core.isEmptyHyperCube({ qHyperCube: {} }), false);
+  assert.equal(core.isEmptyHyperCube({}), false);
+  assert.equal(core.isEmptyHyperCube(undefined), false);
+});
+
+test('isNoDataError: engine error 13001 only', () => {
+  assert.equal(core.isNoDataError({ code: 13001, message: 'x' }), true);
+  assert.equal(core.isNoDataError({ code: '13001' }), true);
+  assert.equal(core.isNoDataError({ error: { code: 13001 } }), true);
+  assert.equal(core.isNoDataError({ code: 15000 }), false);
+  assert.equal(core.isNoDataError(new Error('boom')), false);
+  assert.equal(core.isNoDataError(null), false);
+});
+
 test('sanitizeSheetName: forbidden characters, 31 char limit, uniqueness', () => {
   const used = {};
   assert.equal(core.sanitizeSheetName('Sales / Region [2026]', used), 'Sales Region 2026');

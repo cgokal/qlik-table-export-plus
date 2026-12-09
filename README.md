@@ -17,6 +17,7 @@ Qlik Sense's built-in *Export data* has two gaps this extension fills:
   - The totals row position (top or bottom) and its label come from the table's own settings.
   - The totals row is bold and separated by a thin border.
   - If totals are turned off in a table, that table is exported without totals and the user is told so.
+- Tables and pivot tables **without data** (e.g. all rows excluded by the selections) cannot be exported by Qlik (error 13001, "There is no data to export"). They are shown with a *no data* tag and cannot be ticked.
 - When several tables are selected they become **separate sheets in one file**.
 - File name format: `[Prefix_]SheetName[_TableName]_YYYYMMDD_HHmm.xlsx`. The table name is only added when a single table is exported.
 - Characters not allowed in file or sheet names (`\ / : * ? " < > | [ ]`) are removed automatically. Sheet names are cut to 31 characters and kept unique.
