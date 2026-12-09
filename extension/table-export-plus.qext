@@ -2,7 +2,7 @@
   "name": "Table Export Plus",
   "description": "Exports straight tables to Excel including the totals row. Lists all tables on the sheet, also inside tab containers, preselects the active tab and exports the selected tables into one workbook.",
   "type": "visualization",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "author": "Caner Gökal",
   "icon": "export",
   "preview": "",

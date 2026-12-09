@@ -5,6 +5,8 @@ GitHub Release notes, together with the QMC package `table-export-plus-vX.Y.Z.zi
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-09
+
 - Fix: exporting a table or pivot table without data (for example because of the current selections) failed with Qlik's "Export failed / There is no data to export" dialog (error 13001). Such tables are now listed with a **no data** tag, are not preselected and cannot be ticked. If the engine still reports error 13001 during an export, that table is skipped and named in the message while the other tables are exported; if nothing is left, no file is downloaded.
 
 ## [0.6.0] - 2026-12-07
