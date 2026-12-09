@@ -265,6 +265,26 @@
   }
 
   /**
+   * True when the layout of a table or pivot table has a hypercube that is known to be empty
+   * (no rows or no columns), e.g. because of the current selections. The engine refuses to export
+   * such an object ("There is no data to export", error 13001). Unknown size means "not empty".
+   */
+  function isEmptyHyperCube(layout) {
+    var size = layout && layout.qHyperCube && layout.qHyperCube.qSize;
+    if (!size) return false;
+    return size.qcy === 0 || size.qcx === 0;
+  }
+
+  /**
+   * True when an error from exportData is the engine's "no data to export" error (code 13001).
+   */
+  function isNoDataError(err) {
+    if (!err) return false;
+    var code = err.code !== undefined ? err.code : (err.error && err.error.code);
+    return Number(code) === 13001;
+  }
+
+  /**
    * Excel sheet name rules: max 31 characters, \ / ? * [ ] : not allowed, must be unique.
    */
   function sanitizeSheetName(name, used) {
@@ -712,6 +732,8 @@
     applyTotals: applyTotals,
     copyWorksheet: copyWorksheet,
     classifyObjectType: classifyObjectType,
+    isEmptyHyperCube: isEmptyHyperCube,
+    isNoDataError: isNoDataError,
     sanitizeSheetName: sanitizeSheetName,
     buildFileName: buildFileName,
     toAscii: toAscii,

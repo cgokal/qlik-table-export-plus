@@ -58,6 +58,8 @@ define([
     '.' + NS + '-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
     '.' + NS + '-tag{font-size:11px;padding:1px 6px;border-radius:8px;background:#eef6f0;color:#0a7d3b;white-space:nowrap;}',
     '.' + NS + '-tag.off{background:#f2f2f2;color:#888;}',
+    '.' + NS + '-tag.warn{background:#fdf0e1;color:#a65b00;}',
+    '.' + NS + '-item.' + NS + '-empty{cursor:not-allowed;opacity:.65;}',
     '.' + NS + '-ft{display:flex;gap:8px;justify-content:flex-end;align-items:center;padding:10px 16px;border-top:1px solid #eee;}',
     '.' + NS + '-ft .' + NS + '-status{flex:1;font-size:12px;color:#777;}',
     '.' + NS + '-ft .' + NS + '-status.err{color:#c62828;}',
@@ -148,12 +150,15 @@ define([
           var type = layout.qInfo && layout.qInfo.qType;
           var kind = tableKind(type);
           if (kind) {
-            diag.push({ id: id, type: type, title: titleOf(layout), tab: ctx.tab || null, table: true, kind: kind });
+            diag.push({ id: id, type: type, title: titleOf(layout), tab: ctx.tab || null, table: true, kind: kind,
+              empty: core.isEmptyHyperCube(layout), qSize: layout.qHyperCube && layout.qHyperCube.qSize || null });
             found.push({
               id: id,
               type: type,
               kind: kind,
               model: model,
+              // the engine refuses to export an empty table ("There is no data to export", 13001)
+              empty: core.isEmptyHyperCube(layout),
               // tables often have no title; inside a tab container the tab label is the natural name
               title: titleOf(layout) || (ctx.tab && ctx.tab.label) || ((kind === 'pivot' ? 'Pivot ' : 'Table ') + (found.length + 1)),
               container: ctx.container,
@@ -446,6 +451,7 @@ define([
 
   function exportOne(table) {
     return table.model.getLayout().then(function (layout) {
+      if (core.isEmptyHyperCube(layout)) return { skipped: true, title: table.title };
       return table.model.exportData('OOXML', '/qHyperCubeDef').then(function (res) {
         var qUrl = typeof res === 'string' ? res : (res.qUrl || (res.result && res.result.qUrl));
         if (!qUrl) throw new Error('Could not get the export URL');
@@ -462,6 +468,10 @@ define([
           var info = isPivot ? { added: false, position: null, row: null } : core.applyTotals(ws, layout);
           return { workbook: wb, worksheet: ws, totals: info, title: table.title, pivot: isPivot };
         });
+      }, function (err) {
+        // safety net: the layout looked fine but the engine reports that there is no data
+        if (core.isNoDataError(err)) return { skipped: true, title: table.title };
+        throw err;
       });
     });
   }
@@ -495,11 +505,16 @@ define([
   function runExport(selected, sheetTitle, settings) {
     // export tables one by one so the engine and the browser are not overloaded
     var results = [];
+    var skipped = []; // tables without data: the engine cannot export them
     return selected.reduce(function (p, t) {
       return p.then(function () {
-        return exportOne(t).then(function (r) { results.push(r); });
+        return exportOne(t).then(function (r) { (r.skipped ? skipped : results).push(r); });
       });
     }, Promise.resolve()).then(function () {
+      if (!results.length) {
+        // nothing to write: do not download an empty file
+        return { fileName: null, results: results, skipped: skipped };
+      }
       var wb = buildWorkbook(results);
       var fileName = core.buildFileName({
         prefix: settings.filePrefix,
@@ -509,7 +524,7 @@ define([
       });
       return wb.xlsx.writeBuffer().then(function (buf) {
         download(buf, fileName);
-        return { fileName: fileName, results: results };
+        return { fileName: fileName, results: results, skipped: skipped };
       });
     });
   }
@@ -584,7 +599,7 @@ define([
       tables.forEach(function (t) {
         var v = vis[t.id];
         // Preselect visible tables. A top-level object not found in the DOM is still preselected (it is on the sheet anyway).
-        var preselect = v === true || (v === null && !t.container);
+        var preselect = !t.empty && (v === true || (v === null && !t.container));
         var groupKey = t.container ? t.container.id : '__sheet';
         if (groupKey !== lastGroup) {
           list.appendChild(el('div', {
@@ -595,18 +610,23 @@ define([
         }
         var box = el('input', { type: 'checkbox' });
         box.checked = preselect;
+        // an empty table cannot be exported (the engine answers "no data to export"), so it cannot be ticked
+        if (t.empty) box.disabled = true;
         box.addEventListener('change', refreshButton);
         var tagText = !t.container ? 'on sheet' : (v === true ? 'active tab' : 'other tab');
         var row = el('label', { class: NS + '-item', title: t.title + ' (' + t.id + ')' }, [
           box,
           el('span', { class: NS + '-name', text: t.title }),
           el('span', { class: NS + '-tag' + (v === true || !t.container ? '' : ' off'), text: tagText }),
-          t.kind === 'pivot' ? el('span', { class: NS + '-tag off', text: 'pivot' }) : null
+          t.kind === 'pivot' ? el('span', { class: NS + '-tag off', text: 'pivot' }) : null,
+          t.empty ? el('span', { class: NS + '-tag warn', text: 'no data' }) : null
         ]);
+        if (t.empty) row.className += ' ' + NS + '-empty';
         list.appendChild(row);
         checks.push({ box: box, table: t });
       });
-      setStatus(tables.length + ' table(s) found');
+      var emptyCount = tables.filter(function (t) { return t.empty; }).length;
+      setStatus(tables.length + ' table(s) found' + (emptyCount ? ', ' + emptyCount + ' without data (cannot be exported)' : ''));
       refreshButton();
     }).catch(function (err) {
       console.error('[TableExportPlus]', err);
@@ -614,8 +634,9 @@ define([
     });
 
     selectAll.addEventListener('click', function () {
-      var allOn = checks.every(function (c) { return c.box.checked; });
-      checks.forEach(function (c) { c.box.checked = !allOn; });
+      var usable = checks.filter(function (c) { return !c.box.disabled; });
+      var allOn = usable.every(function (c) { return c.box.checked; });
+      usable.forEach(function (c) { c.box.checked = !allOn; });
       selectAll.textContent = allOn ? 'Select all' : 'Clear selection';
       refreshButton();
     });
@@ -626,9 +647,18 @@ define([
       exportBtn.disabled = true;
       setStatus('Preparing… (' + selected.length + ' table(s))');
       runExport(selected, sub.textContent.replace(/^Sheet: /, ''), settings).then(function (r) {
+        var noData = r.skipped.map(function (x) { return x.title; });
+        if (!r.results.length) {
+          setStatus('Nothing was exported: there is no data in ' + noData.join(', ') + '.', true);
+          exportBtn.disabled = false;
+          return;
+        }
         var noTotals = r.results.filter(function (x) { return !x.pivot && !x.totals.added; }).map(function (x) { return x.title; });
-        if (noTotals.length) {
-          setStatus('Downloaded. Tables with totals turned off were exported without totals: ' + noTotals.join(', '));
+        var notes = [];
+        if (noData.length) notes.push('Skipped, no data: ' + noData.join(', '));
+        if (noTotals.length) notes.push('Tables with totals turned off were exported without totals: ' + noTotals.join(', '));
+        if (notes.length) {
+          setStatus('Downloaded. ' + notes.join('. '));
           exportBtn.disabled = false;
         } else {
           close();

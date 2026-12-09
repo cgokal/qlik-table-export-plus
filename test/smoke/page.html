@@ -33,11 +33,12 @@
       getLayout: () => Promise.resolve(layout),
       getChildInfos: () => Promise.resolve((children || []).map(c => ({ qId: c }))),
       getProperties: () => Promise.resolve(props || {}),
-      exportData: () => Promise.resolve({ qUrl: '/tempcontent/' + layout._file + '?serverNodeId=1' })
+      // _exportError mimics the engine refusing the export (e.g. 13001 "no data to export")
+      exportData: () => layout._exportError ? Promise.reject(layout._exportError) : Promise.resolve({ qUrl: '/tempcontent/' + layout._file + '?serverNodeId=1' })
     };
   }
   var objects = {
-    s1: obj('s1', { qInfo: { qType: 'sheet' }, qMeta: { title: 'Sales Overview / België?' } }, ['extObj', 'tabC', 'tblTop', 'tabD', 'pivot1', 'pivot2', 'tabE'],
+    s1: obj('s1', { qInfo: { qType: 'sheet' }, qMeta: { title: 'Sales Overview / België?' } }, ['extObj', 'tabC', 'tblTop', 'tabD', 'pivot1', 'pivot2', 'pivot3', 'pivot4', 'tabE'],
       { cells: [{ name: 'extObj', row: 0, col: 0 }, { name: 'tabC', row: 6, col: 0 }, { name: 'tblTop', row: 2, col: 0 }, { name: 'tabD', row: 12, col: 0 }, { name: 'tabE', row: 4, col: 0 }] }),
     extObj: obj('extObj', { qInfo: { qType: 'table-export-plus' } }),
     tblTop: obj('tblTop', {
@@ -101,6 +102,17 @@
     pivot2: obj('pivot2', {
       _file: 'p2.xlsx', qInfo: { qType: 'sn-pivot-table' }, title: 'New Pivot',
       qHyperCube: { qMode: 'P', qDimensionInfo: [{ qFallbackTitle: 'Region' }], qMeasureInfo: [{ qFallbackTitle: 'Sales' }] }
+    }),
+    // Pivot without data (selections exclude everything): the engine cannot export it (error 13001)
+    pivot3: obj('pivot3', {
+      _file: 'p3.xlsx', qInfo: { qType: 'sn-pivot-table' }, title: 'Empty Pivot',
+      qHyperCube: { qMode: 'P', qSize: { qcx: 0, qcy: 0 }, qDimensionInfo: [{ qFallbackTitle: 'Region' }], qMeasureInfo: [{ qFallbackTitle: 'Sales' }] }
+    }),
+    // Layout looks fine, but the engine still answers 13001: handled as "no data" when exporting
+    pivot4: obj('pivot4', {
+      _file: 'p4.xlsx', qInfo: { qType: 'sn-pivot-table' }, title: 'Surprise Pivot',
+      _exportError: { code: 13001, message: 'No data to export' },
+      qHyperCube: { qMode: 'P', qSize: { qcx: 1, qcy: 1 }, qDimensionInfo: [{ qFallbackTitle: 'Region' }], qMeasureInfo: [{ qFallbackTitle: 'Sales' }] }
     }),
     tblC: obj('tblC', {
       _file: 't2.xlsx', qInfo: { qType: 'sn-table' }, title: 'Newest Table',
